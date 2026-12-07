@@ -1,8 +1,8 @@
-#Adding 2 more types of aliens & changing speeds 
 import pygame
 from pygame.locals import *
 import random
 from barrier import create_barriers # Import create_barriers function from barrier.py
+from menu import draw_main_menu, draw_end_screen 
 
 pygame.init()
 
@@ -27,6 +27,14 @@ font40 = pygame.font.SysFont('Impact', 40)
 
 shoot_sound = pygame.mixer.Sound("shoot.wav")
 shoot_sound.set_volume(0.5)
+
+muted = False
+game_state = "menu"
+
+def toggle_mute():
+    global muted
+    muted = not muted
+    shoot_sound.set_volume(0 if muted else 0.5)
 
 rows = 3
 cols = 5
@@ -229,11 +237,57 @@ green_barriers = create_barriers(screen_width, screen_height) # Variable storing
 spaceship = Spaceship(screen_width // 2, screen_height - 100, 3)
 spaceship_group.add(spaceship)
 
+def reset_game():
+    global countdown, last_count, game_over, boss_active, boss_health, boss_last_shot, last_alien_shot, green_barriers
+    countdown = 3
+    last_count = pygame.time.get_ticks()
+    game_over = 0
+    boss_active = False
+    boss_health = boss_health_start
+    boss_last_shot = pygame.time.get_ticks()
+    last_alien_shot = pygame.time.get_ticks()
+
+    bullet_group.empty()
+    alien_bullet_group.empty()
+    alien_group.empty()
+    boss_group.empty()
+
+    Alien.direction = 1
+    Alien.speed = 1
+    create_aliens()
+    green_barriers = create_barriers(screen_width, screen_height)
+
+    spaceship.lives = 3
+    spaceship.rect.center = spaceship.start_pos
+    spaceship.invincible_until = 0
+    spaceship_group.add(spaceship)
+
 if __name__ == "__main__":
     run = True
     while run:
         clock.tick(fps)
         screen.fill(black)
+
+        events = pygame.event.get()
+        for event in events:
+            if event.type == QUIT:
+                run = False
+            if event.type == KEYDOWN and event.key == K_m:
+                toggle_mute()
+
+        # MAIN MENU
+        if game_state == "menu":
+            buttons = draw_main_menu(screen, muted, [alien1_img, alien2_img, alien3_img])
+            for event in events:
+                if buttons["play"].clicked(event) or (event.type == KEYDOWN and event.key == K_RETURN):
+                    reset_game()
+                    game_state = "playing"
+                elif buttons["mute"].clicked(event):
+                    toggle_mute()
+                elif buttons["quit"].clicked(event):
+                    run = False
+            pygame.display.update()
+            continue
 
         if countdown == 0:
             time_now = pygame.time.get_ticks()
@@ -297,12 +351,6 @@ if __name__ == "__main__":
                     boss_group.empty()
                     game_over = 1
 
-            else:
-                if game_over == -1:
-                    draw_text('GAME OVER!', screen_width // 2 - 120, screen_height // 2)
-                if game_over == 1:
-                    draw_text('YOU WIN!', screen_width // 2 - 120, screen_height // 2)
-
         else:
             draw_text("GET READY!", screen_width // 2 - 120, screen_height // 2)
             draw_text(str(countdown), screen_width // 2 - 10, screen_height // 2 + 60)
@@ -332,9 +380,15 @@ if __name__ == "__main__":
         if boss_active and len(boss_group) > 0:
             draw_text(f"Boss HP: {boss_health}", 10, 10)
 
-        for event in pygame.event.get():
-            if event.type == QUIT:
-                run = False
+        if countdown == 0 and game_over != 0:
+            buttons = draw_end_screen(screen, game_over == 1, muted) 
+            for event in events:
+                if buttons["restart"].clicked(event) or (event.type == KEYDOWN and event.key == K_RETURN):
+                    reset_game()
+                elif buttons["mute"].clicked(event):
+                    toggle_mute()
+                elif buttons["quit"].clicked(event):
+                    run = False 
 
         pygame.display.update()
 
